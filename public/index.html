@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF to Markdown Converter</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .markdown-preview {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            line-height: 1.6;
+        }
+        .markdown-preview h1 { font-size: 2em; font-weight: bold; margin: 1em 0 0.5em; }
+        .markdown-preview h2 { font-size: 1.5em; font-weight: bold; margin: 0.8em 0 0.4em; }
+        .markdown-preview h3 { font-size: 1.25em; font-weight: bold; margin: 0.6em 0 0.3em; }
+        .markdown-preview p { margin: 0.5em 0; }
+        .markdown-preview ul, .markdown-preview ol { margin: 0.5em 0; padding-left: 2em; }
+        .markdown-preview code { background: #f4f4f4; padding: 2px 6px; border-radius: 3px; font-family: monospace; }
+        .markdown-preview pre { background: #f4f4f4; padding: 1em; border-radius: 5px; overflow-x: auto; }
+        .markdown-preview pre code { background: none; padding: 0; }
+        .markdown-preview blockquote { border-left: 4px solid #ddd; padding-left: 1em; color: #666; margin: 1em 0; }
+        .markdown-preview table { border-collapse: collapse; width: 100%; margin: 1em 0; }
+        .markdown-preview table th, .markdown-preview table td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        .markdown-preview table th { background-color: #f4f4f4; font-weight: bold; }
+        
+        .drop-zone {
+            border: 2px dashed #cbd5e0;
+            transition: all 0.3s ease;
+        }
+        .drop-zone.dragover {
+            border-color: #4299e1;
+            background-color: #ebf8ff;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .animate-spin {
+            animation: spin 1s linear infinite;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen">
+    <div id="app" class="container mx-auto px-4 py-8 max-w-7xl">
+        <!-- Header -->
+        <header class="text-center mb-12">
+            <h1 class="text-5xl font-bold text-gray-800 mb-4">
+                <i class="fas fa-file-pdf text-red-500"></i>
+                PDF to Markdown
+            </h1>
+            <p class="text-gray-600 text-lg">Converta seus PDFs para Markdown preservando a formatação</p>
+        </header>
+
+        <!-- Main Content -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <!-- Upload Section -->
+            <div class="bg-white rounded-lg shadow-lg p-8">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6">
+                    <i class="fas fa-upload text-blue-500"></i>
+                    Upload do PDF
+                </h2>
+                
+                <div id="dropZone" class="drop-zone rounded-lg p-12 text-center cursor-pointer">
+                    <i class="fas fa-cloud-upload-alt text-6xl text-gray-400 mb-4"></i>
+                    <p class="text-gray-600 text-lg mb-2">Arraste e solte seus PDFs aqui</p>
+                    <p class="text-gray-400 mb-4">ou</p>
+                    <button onclick="document.getElementById('fileInput').click()" 
+                            class="bg-blue-500 hover:bg-blue-600 text-white font-semibold py-3 px-6 rounded-lg transition duration-200">
+                        Selecionar Arquivos
+                    </button>
+                    <input type="file" id="fileInput" accept=".pdf" multiple class="hidden">
+                    <p class="text-gray-400 text-sm mt-4">Múltiplos arquivos • Máx: 10MB cada • Até 10 arquivos</p>
+                </div>
+
+                <div id="fileInfo" class="hidden mt-6 space-y-2">
+                    <div class="flex items-center justify-between mb-2">
+                        <p class="text-sm font-semibold text-gray-700">
+                            <span id="fileCount">0</span> arquivo(s) selecionado(s)
+                        </p>
+                        <button onclick="clearFiles()" class="text-red-500 hover:text-red-700 text-sm">
+                            <i class="fas fa-times mr-1"></i> Limpar todos
+                        </button>
+                    </div>
+                    <div id="fileList" class="space-y-2 max-h-48 overflow-y-auto"></div>
+                </div>
+
+                <button id="convertBtn" onclick="convertPdf()" 
+                        class="hidden w-full mt-6 bg-green-500 hover:bg-green-600 text-white font-bold py-4 px-6 rounded-lg transition duration-200 text-lg">
+                    <i class="fas fa-exchange-alt mr-2"></i>
+                    Converter para Markdown
+                </button>
+
+                <div id="loading" class="hidden mt-6 text-center">
+                    <i class="fas fa-spinner animate-spin text-4xl text-blue-500 mb-3"></i>
+                    <p class="text-gray-600">Convertendo PDF...</p>
+                </div>
+
+                <div id="error" class="hidden mt-6 p-4 bg-red-50 border border-red-200 rounded-lg">
+                    <div class="flex items-start">
+                        <i class="fas fa-exclamation-circle text-red-500 text-xl mr-3 mt-1"></i>
+                        <div>
+                            <p class="font-semibold text-red-800">Erro na conversão</p>
+                            <p id="errorMessage" class="text-red-600 text-sm mt-1"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Result Section -->
+            <div class="bg-white rounded-lg shadow-lg p-8">
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="text-2xl font-bold text-gray-800">
+                        <i class="fas fa-file-alt text-green-500"></i>
+                        Resultado
+                    </h2>
+                    <div id="resultActions" class="hidden space-x-2">
+                        <button onclick="copyMarkdown()" 
+                                class="bg-gray-500 hover:bg-gray-600 text-white font-semibold py-2 px-4 rounded-lg transition duration-200">
+                            <i class="fas fa-copy mr-2"></i>
+                            Copiar
+                        </button>
+                        <button onclick="downloadMarkdown()" 
+                                class="bg-blue-500 hover:bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg transition duration-200">
+                            <i class="fas fa-download mr-2"></i>
+                            Download
+                        </button>
+                        <button id="downloadAllBtn" onclick="downloadAllMarkdown()" 
+                                class="hidden bg-green-500 hover:bg-green-600 text-white font-semibold py-2 px-4 rounded-lg transition duration-200">
+                            <i class="fas fa-download mr-2"></i>
+                            Baixar Todos
+                        </button>
+                    </div>
+                </div>
+
+                <div id="emptyState" class="text-center py-20">
+                    <i class="fas fa-file-alt text-gray-300 text-6xl mb-4"></i>
+                    <p class="text-gray-400 text-lg">O resultado aparecerá aqui</p>
+                </div>
+
+                <div id="resultTabs" class="hidden">
+                    <div class="flex items-center justify-between border-b border-gray-200 mb-4">
+                        <div class="flex">
+                            <button onclick="switchTab('preview')" 
+                                    id="previewTab"
+                                    class="tab-button px-6 py-3 font-semibold text-blue-600 border-b-2 border-blue-600">
+                                <i class="fas fa-eye mr-2"></i>
+                                Preview
+                            </button>
+                            <button onclick="switchTab('markdown')" 
+                                    id="markdownTab"
+                                    class="tab-button px-6 py-3 font-semibold text-gray-600 hover:text-gray-800">
+                                <i class="fas fa-code mr-2"></i>
+                                Markdown
+                            </button>
+                        </div>
+                        <div id="fileSelector" class="hidden">
+                            <select id="currentFileSelect" onchange="switchCurrentFile()" 
+                                    class="px-4 py-2 border border-gray-300 rounded-lg text-sm">
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="previewContent" class="max-h-[600px] overflow-y-auto p-4 bg-gray-50 rounded-lg">
+                        <div id="markdownPreview" class="markdown-preview"></div>
+                    </div>
+
+                    <div id="markdownContent" class="hidden max-h-[600px] overflow-y-auto">
+                        <pre class="bg-gray-900 text-gray-100 p-4 rounded-lg"><code id="markdownCode"></code></pre>
+                    </div>
+
+                    <div id="metadata" class="mt-6 p-4 bg-gray-50 rounded-lg">
+                        <h3 class="font-semibold text-gray-800 mb-3">
+                            <i class="fas fa-info-circle text-blue-500 mr-2"></i>
+                            Informações do Documento
+                        </h3>
+                        <div id="metadataContent" class="text-sm text-gray-600 space-y-1"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
+
